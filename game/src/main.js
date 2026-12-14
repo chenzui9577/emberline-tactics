@@ -29,7 +29,7 @@ const G = {
   battle: null, mode: 'idle', reach: null, targetCells: null, path: null,
   hover: null, inspect: null, forecast: null, prompt: '', log: [], floats: [],
   banner: null, busy: false, potions: 3, muted: false, showHelp: false,
-  result: null, pendingSkill: null, movedFrom: null, buttons: [],
+  result: null, pendingSkill: null, movedFrom: null, buttons: [], showThreat: false,
   companyPreview: () => COMPANY,
   actions: () => actionList(),
 };
@@ -110,7 +110,7 @@ export function startBattle(mapIndex) {
   for (const u of units) u._onHill = grid[u.y][u.x] === 'h';
   logLine(`⚔ ${map.name} — ${OBJECTIVE_TEXT[map.objective]}`);
   logLine(map.intro);
-  if (ghosts.length) logLine(`👻 ${ghosts.join(' and ')} ${ghosts.length > 1 ? 'return' : 'returns'} as ghost archers.`);
+  if (ghosts.length) logLine(`👻 ${ghosts.join(' and ')} ${ghosts.length > 1 ? 'return as ghost archers' : 'returns as a ghost archer'}.`);
   showBanner(map.name);
   sfx.ghost();
   startRound();
@@ -175,6 +175,20 @@ function endRound() {
   b.round++;
   for (const e of tideTurn(b)) { logLine(e.text); showBanner(e.text); sfx.tide(); }
   if (b.map.objective === 'survive' && b.round > b.map.rounds) return finishBattle(true);
+  if (b.map.objective === 'survive' && (b.round === 3 || b.round === 5)) {
+    // Reinforcement waves keep a defence honest.
+    const wave = b.round === 3 ? [['rogue', 0, 0], ['rider', 11, 8]] : [['pyromancer', 11, 0], ['lancer', 0, 8]];
+    for (const [cls, x, y] of wave) {
+      if (unitAt(b, x, y)) continue;
+      const foe = makeUnit(ENEMY_NAMES[(b.round * 2 + x) % ENEMY_NAMES.length], cls, 'enemy', x, y,
+        1 + Math.floor(G.mapIndex / 2));
+      foe.acted = true;
+      b.units.push(foe);
+      floatAt(x, y, '⚔ REINFORCEMENTS', '#ff8a7a', true);
+    }
+    logLine('⚔ Enemy reinforcements arrive at the map edge!');
+    showBanner('⚔ Reinforcements!');
+  }
   if (checkEnd()) return;
   showBanner(`— Round ${b.round} —`, 900);
   logLine(`— Round ${b.round} —`);
@@ -340,15 +354,19 @@ function cellsInRange(u, range, filter) {
 function useSkill(u, sk, target) {
   const b = G.battle;
   u.cooldowns[sk.id] = sk.cd;
-  G.save.stats.skills++;
-  if (G.save.stats.skills >= 10) award('arsenal');
+  if (u.side === 'player') {
+    G.save.stats.skills++;
+    if (G.save.stats.skills >= 10) award('arsenal');
+  }
   logLine(`◆ ${u.name} uses ${sk.name}!`);
   const ignite = (x, y) => {
     if (x < 0 || y < 0 || x >= 12 || y >= 9) return;
     if (['f', '.', '='].includes(b.grid[y][x]) && !b.fire.has(key(x, y))) {
       b.fire.set(key(x, y), 2);
-      G.save.stats.ignited++;
-      if (G.save.stats.ignited >= 8) award('wildfire');
+      if (u.side === 'player') {
+        G.save.stats.ignited++;
+        if (G.save.stats.ignited >= 8) award('wildfire');
+      }
     }
   };
   if (sk.kind === 'self') {
@@ -424,6 +442,22 @@ function enemyAct(u) {
   if (from.x !== u.x || from.y !== u.y) { sfx.move(); logLine(`⚔ ${u.name} moves to ${'ABCDEFGHIJKL'[u.x]}${u.y + 1}.`); }
   setTimeout(() => {
     if (b.over) return;
+    // Enemy skill use: AoE into a cluster, or a finisher on the wounded.
+    const ready = skillsOf(u.cls).filter((sk) => !(u.cooldowns[sk.id] > 0));
+    const foes = b.units.filter((f) => f.side === 'player' && f.hp > 0);
+    for (const sk of ready) {
+      if (sk.kind === 'aoe') {
+        const cell = foes.map((f) => ({ x: f.x, y: f.y,
+          n: foes.filter((g) => Math.abs(g.x - f.x) <= 1 && Math.abs(g.y - f.y) <= 1).length }))
+          .filter((c) => c.n >= 2 && dist(u, c) >= sk.range[0] && dist(u, c) <= sk.range[1])
+          .sort((a, c) => c.n - a.n)[0];
+        if (cell) { G.busy = false; useSkill(u, sk, cell); return; }
+      }
+      if (sk.kind === 'damage' && plan.target && plan.target.hp <= 9 &&
+          dist(u, plan.target) >= sk.range[0] && dist(u, plan.target) <= sk.range[1]) {
+        G.busy = false; useSkill(u, sk, plan.target); return;
+      }
+    }
     if (plan.heal && plan.heal.hp > 0) { logLine(`✚ ${u.name} mends ${plan.heal.name}.`); healUnit(plan.heal, 12); }
     else if (plan.target && plan.target.hp > 0) {
       G.forecast = { atk: u, def: plan.target, ...forecast(b, u, plan.target) };
@@ -498,6 +532,7 @@ function boardClick(x, y) {
 
 function handleAction(action) {
   if (action === 'mute') { G.muted = toggleMute(); return; }
+  if (action === 'threat') { G.showThreat = !G.showThreat; sfx.select(); return; }
   if (action === 'help') { G.showHelp = !G.showHelp; return; }
   if (G.showHelp) return;
   if (action.startsWith('map:')) { G.selectedMap = Number(action.slice(4)); sfx.select(); return; }
@@ -587,7 +622,7 @@ function stageShot() {
   startBattle(8); // The Ember Road, boss map
   const b = G.battle;
   // Mid-battle tableau: company advanced, fire burning, wounds taken.
-  const spots = [[4, 4], [5, 2], [4, 6], [5, 5], [3, 1], [6, 7]];
+  const spots = [[4, 4], [5, 2], [4, 6], [6, 5], [3, 1], [6, 7]];
   b.units.filter((u) => u.side === 'player' && !u.ghost)
     .forEach((u, i) => { if (spots[i]) { u.x = u.rx = spots[i][0]; u.y = u.ry = spots[i][1]; } });
   const ghost = b.units.find((u) => u.ghost);
@@ -613,13 +648,17 @@ function stageShot() {
   b.active = archer; G.inspect = archer; G.busy = false;
   archer.acted = false;
   b.queue.forEach((u) => { u.acted = u.spd > archer.spd; });
-  G.mode = 'move'; G.reach = reachable(b, archer);
-  G.hover = { x: 6, y: 3 };
-  G.path = G.reach.has(key(6, 3)) ? pathTo(G.reach, 6, 3) : null;
-  const foe = b.units.filter((u) => u.side === 'enemy')
+  G.mode = 'attack'; G.reach = reachable(b, archer);
+  G.hover = { x: 8, y: 5 };
+  G.targetCells = cellsInRange(archer, attackRange(archer),
+    (x, y) => { const t = unitAt(b, x, y); return t && t.side === 'enemy'; });
+  const foe = b.units.filter((u) => u.side === 'enemy' &&
+    dist(archer, u) >= attackRange(archer)[0] && dist(archer, u) <= attackRange(archer)[1])
     .sort((a, c) => dist(archer, a) - dist(archer, c))[0];
   if (foe) G.forecast = { atk: archer, def: foe, ...forecast(b, archer, foe) };
-  G.prompt = `${archer.name}'s turn. Blue tiles are movement (forest/hill cost 2); the forecast prices the shot before you loose it.`;
+  G.floats.push({ x: 8, y: 3, text: 'CRIT -17', color: '#ffd76a', big: true, age: 0.35 });
+  G.floats.push({ x: 5, y: 2, text: '✚ +12', color: '#9df09d', big: false, age: 0.5 });
+  G.prompt = `${archer.name}'s turn. Blue tiles are movement, red tiles are bow range; the forecast prices the shot before you loose it.`;
   G.banner = null;
 }
 stageShot();

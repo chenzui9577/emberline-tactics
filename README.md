@@ -40,7 +40,10 @@ ground, and **allies who fall return as ghost archers in the next battle**.
   as a translucent ghost archer next battle. The cleric can Kindle a
   Ghost mid-battle.
 - **Enemy AI** that focus-fires the wounded, takes kills, weighs counter
-  risk and terrain, heals its own, and bosses hold their ground.
+  risk and terrain, heals its own, drops AoE skills into clusters,
+  finishes the wounded with named skills, sends reinforcement waves on
+  defence maps, and bosses hold their ground. A **threat-range overlay**
+  (⚠ button) paints every tile the enemy can reach and strike.
 - XP and level-ups, potions, 16 feats, campaign progress/grades/feats
   saved in the browser, synthesised WebAudio (sword, bow, fire, frost,
   ghost chimes, ember-drum loop) — no libraries, no assets, no network.

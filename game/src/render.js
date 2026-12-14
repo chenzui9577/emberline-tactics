@@ -195,8 +195,17 @@ function drawBoard(ctx, G, t) {
         ctx.strokeRect(BOARD.x + c.x * s + 3, BOARD.y + c.y * s + 3, s - 6, s - 6); }
     }
   };
-  if (G.mode === 'move' && G.reach) overlay([...G.reach.values()], 'rgba(87,182,255,0.20)', 'rgba(140,210,255,0.65)');
-  if (G.mode === 'attack' && G.targetCells) overlay(G.targetCells, 'rgba(255,80,60,0.34)', 'rgba(255,150,130,0.95)');
+  if (G.showThreat) {
+    const threat = [];
+    for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
+      const danger = b.units.some((u) => u.side === 'enemy' && u.hp > 0 &&
+        Math.abs(x - u.x) + Math.abs(y - u.y) <= CLASSES[u.cls].mov + CLASSES[u.cls].range[1]);
+      if (danger) threat.push({ x, y });
+    }
+    overlay(threat, 'rgba(255,60,80,0.13)', null);
+  }
+  if (G.reach) overlay([...G.reach.values()], 'rgba(87,182,255,0.20)', 'rgba(140,210,255,0.65)');
+  if (G.mode === 'attack' && G.targetCells) overlay(G.targetCells, 'rgba(255,80,60,0.38)', 'rgba(255,150,130,0.95)');
   if (G.mode === 'skill' && G.targetCells) overlay(G.targetCells, 'rgba(190,120,255,0.34)', 'rgba(220,180,255,0.95)');
   if (G.path && G.path.length > 1) {
     ctx.strokeStyle = GOLD; ctx.lineWidth = 3.4; ctx.setLineDash([2, 7]); ctx.lineCap = 'round';
@@ -378,7 +387,8 @@ function drawSidePanel(ctx, G) {
       '✦ Shrine heals / seize', '≈ River & flood block', '🔥 Fire burns & spreads'];
     legend.forEach((line, i) => text(ctx, line, x + 258, y + i * 16, 12.5, DIM));
   }
-  text(ctx, 'Click blue tiles to move · red to strike · Tab inspect · Esc cancel', x + 18, 778, 11.5, DIM);
+  button(ctx, G, x + w - 196, 756, 180, 30, G.showThreat ? '⚠ Threat range ON' : '⚠ Threat range', 'threat', { size: 12.5, hot: G.showThreat });
+  text(ctx, 'Blue move · red strike · Tab inspect · Esc cancel', x + 18, 772, 11.5, DIM);
 }
 
 function drawLog(ctx, G) {
