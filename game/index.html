@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='80' font-size='80'%3E🔥%3C/text%3E%3C/svg%3E">
+<title>Emberline Tactics — 12 battlefields, 9 classes, 24 skills, terrain that burns and floods, the fallen return as ghosts</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #171020; height: 100%; }
+  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+  #game { width: min(1280px, 100vw); aspect-ratio: 1280 / 800; display: block;
+          box-shadow: 0 18px 70px rgba(0,0,0,0.65); border-radius: 10px; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="800"
+  aria-label="Emberline Tactics: a turn-based tactics campaign of 12 battlefields, 9 unit classes and 24 skills, where wildfire and tide rewrite the terrain and fallen allies return as ghosts"></canvas>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
