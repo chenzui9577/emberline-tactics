@@ -44,6 +44,11 @@ ground, and **allies who fall return as ghost archers in the next battle**.
   finishes the wounded with named skills, sends reinforcement waves on
   defence maps, and bosses hold their ground. A **threat-range overlay**
   (⚠ button) paints every tile the enemy can reach and strike.
+- **Bonds**: allies standing adjacent steady each other's aim (+4 hit)
+  and brace the line (+1 DEF). **Bosses enrage** below half HP
+  (+3 ATK, +2 SPD). **Weather**: ember rain ignites a random tile each
+  round on the steppe and the Emberline; fog swallows long shots
+  (−1 range) in the cinder rocks and the Night of Ghosts.
 - XP and level-ups, potions, 16 feats, campaign progress/grades/feats
   saved in the browser, synthesised WebAudio (sword, bow, fire, frost,
   ghost chimes, ember-drum loop) — no libraries, no assets, no network.

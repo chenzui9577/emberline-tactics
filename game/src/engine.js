@@ -73,7 +73,13 @@ export function inRange(unit, target, range) {
 }
 export function attackRange(unit) {
   const r = CLASSES[unit.cls].range;
-  return [r[0], r[1] + (unit._onHill ? 1 : 0)];
+  const fog = unit.fogged && r[1] >= 3 ? 1 : 0; // fog swallows long shots
+  return [r[0], Math.max(r[0], r[1] + (unit._onHill ? 1 : 0) - fog)];
+}
+// Bonds: allies standing shoulder to shoulder steady each other.
+export function bondBonus(battle, unit) {
+  return battle.units.filter((u) => u.hp > 0 && u !== unit && u.side === unit.side &&
+    Math.abs(u.x - unit.x) + Math.abs(u.y - unit.y) === 1).length;
 }
 
 // The forecast both sides see before committing: damage, hit, crit,
@@ -82,11 +88,13 @@ export function forecast(battle, atk, def, opts = {}) {
   const aCls = CLASSES[atk.cls], dCls = CLASSES[def.cls];
   const magic = ['pyromancer', 'frostcaller', 'cleric'].includes(atk.cls);
   const guard = magic ? effStat(def, 'res') : effStat(def, 'def');
-  const terr = opts.pierce ? 0 : terrainAt(battle, def.x, def.y).def;
+  const terr = (opts.pierce ? 0 : terrainAt(battle, def.x, def.y).def) +
+    Math.min(2, bondBonus(battle, def)); // bonded defenders brace
   const hill = battle.grid[atk.y][atk.x] === 'h' ? 2 : 0;
   const power = opts.power ?? 1;
   const dmg = Math.max(2, Math.round((effStat(atk, 'atk') + 5 + hill) * power) - guard - terr);
-  let hit = 88 + (effStat(atk, 'spd') - effStat(def, 'spd')) * 3 - terrainAt(battle, def.x, def.y).avoid;
+  let hit = 88 + (effStat(atk, 'spd') - effStat(def, 'spd')) * 3 -
+    terrainAt(battle, def.x, def.y).avoid + Math.min(12, bondBonus(battle, atk) * 4);
   if (def.buffs.some((b) => b.stat === 'avoid')) hit -= 40;
   if (opts.sure) hit = 100;
   hit = Math.max(5, Math.min(100, hit));

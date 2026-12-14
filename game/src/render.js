@@ -224,6 +224,25 @@ function drawBoard(ctx, G, t) {
   }
   const sorted = [...b.units].filter((u) => u.hp > 0).sort((a, c) => a.ry - c.ry);
   for (const u of sorted) drawUnit(ctx, G, u, t);
+  if (b.map.weather === 'fog') {
+    for (let i = 0; i < 5; i++) {
+      const fy = BOARD.y + 40 + i * 118 + Math.sin(t * 0.5 + i * 2) * 14;
+      const fg = ctx.createLinearGradient(BOARD.x, fy - 34, BOARD.x, fy + 34);
+      fg.addColorStop(0, 'rgba(200,215,235,0)');
+      fg.addColorStop(0.5, 'rgba(200,215,235,0.20)');
+      fg.addColorStop(1, 'rgba(200,215,235,0)');
+      ctx.fillStyle = fg;
+      ctx.fillRect(BOARD.x, fy - 34, b.w * s, 68);
+    }
+  }
+  if (b.map.weather === 'ember') {
+    for (let i = 0; i < 26; i++) {
+      const ex = BOARD.x + ((i * 149 + t * 34) % (b.w * s));
+      const ey = BOARD.y + ((i * 83 + t * (46 + (i % 4) * 13)) % (b.h * s));
+      ctx.fillStyle = `rgba(255,${130 + (i % 3) * 40},50,0.75)`;
+      ctx.beginPath(); ctx.arc(ex, ey, 2 + (i % 3), 0, 7); ctx.fill();
+    }
+  }
   // floating combat text
   for (const f of G.floats) {
     const a = Math.max(0, 1 - f.age / 1.25);
@@ -251,7 +270,8 @@ function drawHeader(ctx, G) {
       : OBJECTIVE_TEXT[b.map.objective];
     panel(ctx, 640, 12, 400, 52);
     text(ctx, b.map.name, 656, 29, 16, INK, 'left', true);
-    text(ctx, `🎯 ${obj} · Round ${b.round}`, 656, 50, 13.5, GOLD);
+    const weather = b.map.weather === 'ember' ? ' · 🌋 ember rain' : b.map.weather === 'fog' ? ' · 🌫 fog' : '';
+    text(ctx, `🎯 ${obj} · Round ${b.round}${weather}`, 656, 50, 13.5, GOLD);
   }
   button(ctx, G, 1056, 14, 96, 44, G.muted ? '🔇 Muted' : '🔊 Sound', 'mute', { size: 14 });
   button(ctx, G, 1162, 14, 96, 44, '？ Help', 'help', { size: 14 });

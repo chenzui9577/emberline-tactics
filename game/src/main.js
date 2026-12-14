@@ -107,8 +107,13 @@ export function startBattle(mapIndex) {
     over: false, kills: 0, losses: 0, fallenNames: [], newFeats: [], startedRound: 1 };
   G.screen = 'battle'; G.potions = 3; G.log = []; G.floats = [];
   G.result = null; G.busy = false;
-  for (const u of units) u._onHill = grid[u.y][u.x] === 'h';
+  for (const u of units) {
+    u._onHill = grid[u.y][u.x] === 'h';
+    u.fogged = map.weather === 'fog';
+  }
   logLine(`⚔ ${map.name} — ${OBJECTIVE_TEXT[map.objective]}`);
+  if (map.weather === 'ember') logLine('🌋 Ember rain: a random tile ignites every round.');
+  if (map.weather === 'fog') logLine('🌫 Fog: long-range weapons lose 1 range.');
   logLine(map.intro);
   if (ghosts.length) logLine(`👻 ${ghosts.join(' and ')} ${ghosts.length > 1 ? 'return as ghost archers' : 'returns as a ghost archer'}.`);
   showBanner(map.name);
@@ -171,6 +176,17 @@ function endRound() {
     if (u.slow) u.slow = 0;
   }
   for (const e of spreadFire(b)) applyEvent(e);
+  if (b.map.weather === 'ember') {
+    const candidates = [];
+    for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++)
+      if (['f', '.'].includes(b.grid[y][x]) && !b.fire.has(key(x, y))) candidates.push([x, y]);
+    if (candidates.length) {
+      const [x, y] = candidates[Math.floor(b.rng() * candidates.length)];
+      b.fire.set(key(x, y), 2);
+      floatAt(x, y, '🌋 EMBER RAIN', '#ffb37a', true);
+      logLine('🌋 Ember rain ignites a new tile!');
+    }
+  }
   if (checkEnd()) return;
   b.round++;
   for (const e of tideTurn(b)) { logLine(e.text); showBanner(e.text); sfx.tide(); }
@@ -245,6 +261,13 @@ function resolveStrike(atk, def, opts = {}) {
     if (e.type === 'fall') onFall(def);
   }
   if (res.hit) { gainXp(atk, res.killed ? 34 : 14); gainXp(def, 8); }
+  if (def.boss && !def.enraged && def.hp > 0 && def.hp <= def.maxHp / 2) {
+    def.enraged = true; def.atk += 3; def.spd += 2;
+    floatAt(def.x, def.y, '😡 ENRAGED! +3 ATK +2 SPD', '#ff8a7a', true);
+    logLine(`😡 ${def.name} is enraged — ATK and SPD surge!`);
+    showBanner('😡 The boss is enraged!');
+    sfx.crit();
+  }
   // Counter-attack on a basic strike.
   if (!opts.noCounter && def.hp > 0 && atk.hp > 0) {
     const r = CLASSES[def.cls].range;
